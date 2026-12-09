@@ -1,17 +1,26 @@
--- Partidas por ano civil
-SELECT substr(data_partida,1,4) AS ano, COUNT(*) AS partidas FROM partidas GROUP BY ano ORDER BY ano;
+DROP VIEW IF EXISTS vw_eda;
+CREATE VIEW vw_eda AS SELECT p.partida_id, substr(p.data_partida,1,4) AS ano, a.clube_padronizado, a.lado, CASE WHEN a.clube_padronizado=p.mandante_padronizado THEN p.mandante_Placar ELSE p.visitante_Placar END AS gols, CASE WHEN a.clube_padronizado=p.mandante_padronizado THEN p.visitante_Placar ELSE p.mandante_Placar END AS gols_adversario, e.posse_de_bola AS posse, e.chutes, e.chutes_no_alvo, 100.0*e.chutes_no_alvo/NULLIF(e.chutes,0) AS precisao FROM participacoes a JOIN partidas p ON a.partida_id=p.partida_id LEFT JOIN estatisticas e ON a.partida_id=e.partida_id AND a.clube_padronizado=e.clube_padronizado;
 
--- Percentual de vitórias do mandante
-SELECT COUNT(*) AS partidas, ROUND(100.0*AVG(CASE WHEN mandante_Placar > visitante_Placar THEN 1.0 ELSE 0.0 END),2) AS pct_vitorias FROM partidas WHERE mandante_Placar IS NOT NULL AND visitante_Placar IS NOT NULL;
+-- Partidas por ano (função de texto)
+SELECT substr(data_partida,1,4) ano, COUNT(*) partidas FROM partidas GROUP BY ano ORDER BY ano;
 
--- Posse média por resultado do mandante
-SELECT CASE WHEN p.mandante_Placar>p.visitante_Placar THEN 'Vitória' WHEN p.mandante_Placar=p.visitante_Placar THEN 'Empate' ELSE 'Derrota' END AS resultado, COUNT(*) AS jogos, AVG(m.posse_de_bola) AS posse_media FROM partidas p JOIN estatisticas m ON p.partida_id=m.partida_id AND p.mandante_padronizado=m.clube_padronizado JOIN estatisticas v ON p.partida_id=v.partida_id AND p.visitante_padronizado=v.clube_padronizado WHERE m.posse_de_bola IS NOT NULL AND v.posse_de_bola IS NOT NULL GROUP BY resultado;
+-- Resultados por mando (CASE WHEN)
+SELECT lado, COUNT(*) jogos, AVG(CASE WHEN gols>gols_adversario THEN 100.0 ELSE 0 END) pct_vitorias FROM vw_eda WHERE gols IS NOT NULL AND gols_adversario IS NOT NULL GROUP BY lado;
 
--- Finalizações médias por resultado do mandante (jogos com posse registrada)
-SELECT CASE WHEN p.mandante_Placar>p.visitante_Placar THEN 'Vitória' WHEN p.mandante_Placar=p.visitante_Placar THEN 'Empate' ELSE 'Derrota' END AS resultado, COUNT(*) AS jogos, AVG(m.chutes) AS chutes_media FROM partidas p JOIN estatisticas m ON p.partida_id=m.partida_id AND p.mandante_padronizado=m.clube_padronizado JOIN estatisticas v ON p.partida_id=v.partida_id AND p.visitante_padronizado=v.clube_padronizado WHERE m.posse_de_bola IS NOT NULL AND v.posse_de_bola IS NOT NULL GROUP BY resultado;
+-- Clubes com pelo menos 100 participações (HAVING)
+SELECT clube_padronizado, COUNT(*) jogos FROM vw_eda GROUP BY clube_padronizado HAVING COUNT(*)>=100 ORDER BY jogos DESC;
 
--- JOIN de três tabelas: jogos de 2024, estatísticas do mandante e estádio de referência
-SELECT p.partida_id,p.data_partida,p.mandante_padronizado,e.chutes,c.estadio_wikipedia FROM partidas p JOIN estatisticas e ON p.partida_id=e.partida_id AND p.mandante_padronizado=e.clube_padronizado JOIN clubes c ON p.mandante_padronizado=c.clube_padronizado WHERE substr(p.data_partida,1,4)='2024' ORDER BY p.data_partida LIMIT 20;
+-- Posse por resultado
+SELECT CASE WHEN gols>gols_adversario THEN 'Vitória' WHEN gols=gols_adversario THEN 'Empate' ELSE 'Derrota' END resultado, COUNT(*) n, AVG(posse) media FROM vw_eda WHERE posse IS NOT NULL AND gols IS NOT NULL AND gols_adversario IS NOT NULL GROUP BY resultado;
 
--- Qualidade: estatísticas sem partida correspondente e posse ausente
-SELECT COUNT(*) AS registros, SUM(CASE WHEN p.partida_id IS NULL THEN 1 ELSE 0 END) AS sem_partida, SUM(CASE WHEN e.posse_de_bola IS NULL THEN 1 ELSE 0 END) AS posse_ausente FROM estatisticas e LEFT JOIN partidas p ON e.partida_id=p.partida_id;
+-- JOIN de três tabelas: estádio de referência em 2024
+SELECT p.partida_id,p.mandante_padronizado,e.chutes,c.estadio_wikipedia FROM partidas p JOIN estatisticas e ON p.partida_id=e.partida_id AND p.mandante_padronizado=e.clube_padronizado JOIN clubes c ON c.clube_padronizado=p.mandante_padronizado WHERE substr(p.data_partida,1,4)='2024' LIMIT 20;
+
+-- Qualidade: chaves sem par e posse ausente
+SELECT COUNT(*) registros, SUM(p.partida_id IS NULL) sem_partida, SUM(e.posse_de_bola IS NULL) posse_ausente FROM estatisticas e LEFT JOIN partidas p ON e.partida_id=p.partida_id;
+
+-- CTE: finalizações médias por resultado
+WITH base AS (SELECT *, CASE WHEN gols>gols_adversario THEN 'Vitória' WHEN gols=gols_adversario THEN 'Empate' ELSE 'Derrota' END resultado FROM vw_eda WHERE gols IS NOT NULL AND gols_adversario IS NOT NULL) SELECT resultado, COUNT(chutes_no_alvo) n, AVG(chutes_no_alvo) media FROM base GROUP BY resultado;
+
+-- Janela: evolução anual da vantagem do mandante
+WITH anual AS (SELECT ano, AVG(CASE WHEN gols>gols_adversario THEN 100.0 ELSE 0 END) pct FROM vw_eda WHERE LOWER(lado)='mandante' AND gols IS NOT NULL AND gols_adversario IS NOT NULL GROUP BY ano) SELECT ano,pct,pct-LAG(pct) OVER(ORDER BY ano) variacao_pp FROM anual;
