@@ -137,3 +137,4 @@ projeto-grupo10/
 - Gustavo Vitor dos Reis
 - Juliann Costa Nascimento
 - João Marcelo Gomes Pereira Pinto
+- Jorge henrique Hajjar Farah Pereira
