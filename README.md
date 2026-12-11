@@ -131,10 +131,17 @@ projeto-grupo10/
 - Google Colab
 - GitHub
 
+## Vídeo do Pitch — Apresentação Final
+
+[Assista à apresentação do Grupo 10 no YouTube](https://youtu.be/MsLRAXkxIro)
+
+[![Vídeo do Pitch](https://img.youtube.com/vi/MsLRAXkxIro/hqdefault.jpg)](https://youtu.be/MsLRAXkxIro)
+
 ## Integrantes
 
 - Augusto Mendes Martins Schaiblich
 - Gustavo Vitor dos Reis
 - Juliann Costa Nascimento
 - João Marcelo Gomes Pereira Pinto
-- Jorge henrique Hajjar Farah Pereira
+- Jorge Henrique Hajjar Farah Pereira
+
